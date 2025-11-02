@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar Devolución</title>
+    
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            width: 90%;
+            max-width: 500px;
+            padding: 2rem 2.5rem 2.5rem;
+            box-sizing: border-box;
+        }
+        .action-title {
+            text-align: center;
+            color: #dc3545; /* Rojo para devoluciones */
+            margin-top: 0;
+            margin-bottom: 2rem;
+            font-size: 1.8rem;
+        }
+
+        /* --- Visor de la cámara --- */
+        #scanner-container {
+            display: none; /* Oculto por defecto */
+            width: 100%;
+            max-width: 400px;
+            margin: 1rem auto;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #reader { width: 100%; }
+        #btn-cerrar-scanner {
+            width: 100%; padding: 0.8rem; font-size: 1rem; font-weight: 600;
+            background-color: #6c757d; color: white; border: none; cursor: pointer;
+        }
+
+        /* --- Botón de escaneo --- */
+        .scan-button {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; padding: 1rem; font-size: 1.1rem; font-weight: 600;
+            border: 2px dashed #dc3545; background-color: #fff0f1;
+            color: #dc3545; border-radius: 8px; cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .scan-button:hover { background-color: #ffe6e8; }
+        .scan-button svg { margin-right: 12px; width: 28px; height: 28px; }
+
+        /* --- Display de resultado --- */
+        .data-display {
+            background-color: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px;
+            padding: 1rem; margin-top: 1rem; min-height: 80px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.04);
+        }
+        .data-display p { margin: 0.5rem 0; font-size: 1rem; }
+        .data-display .label { font-weight: 600; color: #555; }
+        .data-display .placeholder { color: #999; font-style: italic; }
+        .data-display .error { color: #dc3545; font-weight: bold; }
+        
+        /* --- Mensaje de éxito --- */
+        .success-message {
+            padding: 1rem; background-color: #d4edda; color: #155724;
+            border: 1px solid #c3e6cb; border-radius: 8px; text-align: center;
+            font-weight: bold; margin-top: 1rem; display: none; /* Oculto */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <h1 class="action-title">🔴 Registrar Devolución</h1>
+
+        <div class="success-message" id="success-message">
+            ¡Devolución registrada!
+        </div>
+
+        <div id="scanner-container">
+            <div id="reader"></div>
+            <button id="btn-cerrar-scanner">Cerrar Escáner</button>
+        </div>
+
+        <div class="scan-section">
+            <button class="scan-button" id="btn-scan-libro">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                </svg>
+                Escanear Código del Libro a Devolver
+            </button>
+            <div class="data-display" id="display-resultado">
+                <p class="placeholder">Esperando escaneo del libro...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        // --- FUNCIÓN PARA EL TOKEN CSRF DE DJANGO ---
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+
+
+        // Espera a que toda la página (DOM) se cargue
+        document.addEventListener('DOMContentLoaded', (event) => {
+            
+            // --- Referencias a los Elementos HTML ---
+            const btnScanLibro = document.getElementById('btn-scan-libro');
+            const btnCerrarScanner = document.getElementById('btn-cerrar-scanner');
+            const displayResultado = document.getElementById('display-resultado');
+            const scannerContainer = document.getElementById('scanner-container');
+            const successMessage = document.getElementById('success-message');
+
+            // --- Inicialización del Escáner ---
+            const html5QrcodeScanner = new Html5Qrcode("reader", /* verbose= */ false);
+
+            
+            // --- FUNCIÓN DE ÉXITO (onScanSuccess) ---
+            const onScanSuccess = (decodedText, decodedResult) => {
+                scannerContainer.style.display = 'none';
+                html5QrcodeScanner.stop().catch(err => console.warn("Error al detener cámara:", err));
+                
+                // Llama a nuestra nueva API de devolución
+                registrarDevolucion(decodedText);
+            };
+
+            const onScanFailure = (error) => { /* No hacemos nada */ };
+
+            // --- Función para INICIAR el escáner ---
+            const startScanner = () => {
+                // Oculta mensajes anteriores
+                successMessage.style.display = 'none';
+                displayResultado.innerHTML = '<p class="placeholder">Buscando...</p>';
+                
+                scannerContainer.style.display = 'block';
+                html5QrcodeScanner.start(
+                    { facingMode: "environment" }, 
+                    { fps: 10, qrbox: { width: 250, height: 250 } },
+                    onScanSuccess,
+                    onScanFailure
+                ).catch(err => {
+                    alert("Error al iniciar la cámara. Asegúrate de dar permisos.");
+                    scannerContainer.style.display = 'none';
+                });
+            };
+
+            // --- FUNCIÓN PARA LLAMAR A LA API DE DEVOLUCIÓN ---
+            const registrarDevolucion = (codigoEscaneado) => {
+                
+                const url = '/prestamo/api/devolver/';
+                const data = {
+                    codigo_libro: codigoEscaneado
+                };
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrftoken // El token de seguridad de Django
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(resultado => {
+                    if (resultado.success) {
+                        // ¡ÉXITO! Devolución registrada
+                        successMessage.innerText = `¡Devolución registrada para "${resultado.info.titulo}"!`;
+                        successMessage.style.display = 'block';
+                        displayResultado.innerHTML = `
+                            <p><span class="label">Lector:</span> ${resultado.info.lector}</p>
+                            <p class="placeholder">Listo para el próximo escaneo.</p>
+                        `;
+                    } else {
+                        // ERROR: Libro no encontrado, o no estaba prestado
+                        displayResultado.innerHTML = `<p class="error">Error: ${resultado.error}</p>`;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error en fetch (devolver):', error);
+                    displayResultado.innerHTML = `<p class="error">Error de red. Intente de nuevo.</p>`;
+                });
+            };
+            
+
+            // --- Lógica de los Botones ---
+            btnScanLibro.addEventListener('click', startScanner);
+
+            btnCerrarScanner.addEventListener('click', () => {
+                scannerContainer.style.display = 'none';
+                html5QrcodeScanner.stop().catch(err => console.warn("Error al detener cámara:", err));
+            });
+
+        });
+    </script>
+
+</body>
+</html>

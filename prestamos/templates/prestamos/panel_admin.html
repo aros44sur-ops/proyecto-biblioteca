@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f7f6; color: #333; padding: 2rem; }
+        .container { max-width: 900px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.08); padding: 2rem 2.5rem; }
+        .action-title { text-align: center; color: #005a9c; margin-top: 0; margin-bottom: 2rem; }
+
+        .messages { list-style: none; padding: 0; margin: 0 0 1.5rem 0; }
+        .messages li { padding: 1rem; border-radius: 8px; font-weight: bold; margin-bottom: 1rem; }
+        .messages li.success { background-color: #d4edda; color: #155724; }
+        .messages li.error { background-color: #f8d7da; color: #721c24; }
+
+        /* --- Grid de Acciones (Botones) --- */
+        .panel-grid { 
+            display: grid; 
+            /* NUEVO: 3 columnas para los botones */
+            grid-template-columns: 1fr 1fr 1fr; 
+            gap: 1.5rem; 
+            margin-top: 1.5rem; 
+        }
+        .panel-button { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; /* Más padding vertical */ border-radius: 10px; text-decoration: none; font-size: 1.1rem; /* Un poco más pequeño */ font-weight: 600; color: #fff; transition: transform 0.2s, box-shadow 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
+        .panel-button:hover { transform: translateY(-5px); box-shadow: 0 6px 15px rgba(0,0,0,0.15); }
+
+        .panel-button.devolucion { background-color: #dc3545; }
+        .panel-button.historial { background-color: #007bff; }
+        /* NUEVO: Botón de Gestión */
+        .panel-button.gestion { background-color: #17a2b8; } 
+
+        .panel-button svg { width: 32px; height: 32px; margin-bottom: 0.5rem; }
+
+        /* --- Grid para Cargas Masivas --- */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            /* Ocupa las 3 columnas */
+            grid-column: 1 / -1; 
+            margin-top: 1.5rem;
+        }
+
+        .upload-section { background-color: #f9f9f9; border: 2px dashed #6c757d; border-radius: 10px; padding: 1.5rem; }
+        .upload-section h3 { margin-top: 0; text-align: center; }
+        .upload-form { display: flex; flex-direction: column; gap: 1rem; }
+        .upload-form input[type="file"] { font-size: 1rem; }
+        .upload-form button { padding: 0.8rem; font-size: 1.1rem; font-weight: 600; color: white; border: none; border-radius: 8px; cursor: pointer; }
+
+        .upload-libros { border-color: #28a745; }
+        .upload-libros h3 { color: #28a745; }
+        .upload-libros button { background-color: #28a745; }
+        .upload-libros button:hover { background-color: #218838; }
+
+        .upload-lectores { border-color: #17a2b8; }
+        .upload-lectores h3 { color: #17a2b8; }
+        .upload-lectores button { background-color: #17a2b8; }
+        .upload-lectores button:hover { background-color: #117a8b; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        {% if messages %}
+            <ul class="messages">
+                {% for message in messages %}
+                    <li class="{{ message.tags }}">{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <h1 class="action-title">Panel de Administración</h1>
+        <p>Bienvenido, <strong>{{ user.username }}</strong>. Selecciona una acción.</p>
+
+        <div class="panel-grid">
+
+            <a href="{% url 'pagina_devolucion' %}" class="panel-button devolucion">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" /></svg>
+                Registrar Devolución
+            </a>
+
+            <a href="{% url 'pagina_historial' %}" class="panel-button historial">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18c-2.305 0-4.408.867-6 2.292m0-14.25v14.25" /></svg>
+                Ver Historial
+            </a>
+
+            <a href="{% url 'pagina_gestion_lectores' %}" class="panel-button gestion">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A9.065 9.065 0 0 1 12 15v2.25m0-10.5v-2.25c0-.621.504-1.125 1.125-1.125H13.5c.621 0 1.125.504 1.125 1.125v2.25m-1.5-1.5-1.5-1.5M12 3c-1.755 0-3.41.366-5.004.997A9.07 9.07 0 0 0 3 10.366V15a9.07 9.07 0 0 0 4.004 7.634c1.594.631 3.25.997 5.004.997s3.41-.366 5.004-.997A9.07 9.07 0 0 0 21 15v-4.634a9.07 9.07 0 0 0-3.996-6.369C15.41 3.366 13.755 3 12 3Z" /></svg>
+                Gestionar Lectores
+            </a>
+
+            <div class="upload-grid">
+                <div class="upload-section upload-libros">
+                    <h3>Carga Masiva de Libros</h3>
+                    <form method="POST" enctype="multipart/form-data" class="upload-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="form_libros">
+                        <p style="margin: 0; font-size: 0.9rem;">
+                           Columnas: <strong>A:</strong> Título | <strong>B:</strong> Autor | <strong>C:</strong> Código de Barras
+                        </p>
+                        <input type="file" name="archivo_excel_libros" accept=".xlsx" required>
+                        <button type="submit">Subir Libros</button>
+                    </form>
+                </div>
+
+                <div class="upload-section upload-lectores">
+                    <h3>Carga Masiva de Lectores</h3>
+                    <form method="POST" enctype="multipart/form-data" class="upload-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="form_lectores">
+                        <p style="margin: 0; font-size: 0.9rem;">
+                           Columnas: <strong>A:</strong> Nombre | <strong>B:</strong> Apellido | <strong>C:</strong> Código QR
+                        </p>
+                        <input type="file" name="archivo_excel_lectores" accept=".xlsx" required>
+                        <button type="submit">Subir Lectores</button>
+                    </form>
+                </div>
+            </div> </div> </div>
+</body>
+</html>

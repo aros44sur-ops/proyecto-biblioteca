@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Lectores</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6; color: #333; padding: 2rem;
+        }
+        .container {
+            max-width: 900px; margin: 0 auto; background-color: #ffffff;
+            border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            padding: 2rem 2.5rem;
+        }
+        .action-title { text-align: center; color: #17a2b8; margin-top: 0; margin-bottom: 2rem; }
+        .gestion-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+        .gestion-table th, .gestion-table td {
+            border: 1px solid #ddd; padding: 12px 15px; text-align: left;
+            vertical-align: middle; /* Centra verticalmente */
+        }
+        .gestion-table th { background-color: #e8f7f9; color: #17a2b8; font-weight: 600; }
+        .gestion-table tr:nth-child(even) { background-color: #fafafa; }
+        
+        .status-activo { color: #28a745; font-weight: bold; }
+        .status-inactivo { color: #dc3545; font-weight: bold; }
+
+        /* --- NUEVO: Estilos para el botón de Toggle --- */
+        .toggle-button {
+            padding: 0.5rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+            transition: background-color 0.2s;
+            width: 100px; /* Ancho fijo */
+            text-align: center;
+        }
+        .toggle-button.activo {
+            background-color: #dc3545; /* Botón rojo para "Desactivar" */
+        }
+        .toggle-button.activo:hover {
+            background-color: #c82333;
+        }
+        .toggle-button.inactivo {
+            background-color: #28a745; /* Botón verde para "Activar" */
+        }
+        .toggle-button.inactivo:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1 class="action-title">👥 Gestión de Lectores</h1>
+
+        <table class="gestion-table">
+            <thead>
+                <tr>
+                    <th>Apellido</th>
+                    <th>Nombre</th>
+                    <th>Código QR</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+                {% for lector in lectores %}
+                <tr id="lector-fila-{{ lector.id }}">
+                    <td><strong>{{ lector.apellido }}</strong></td>
+                    <td>{{ lector.nombre }}</td>
+                    <td>{{ lector.codigo_qr }}</td>
+                    
+                    <td id="lector-estado-{{ lector.id }}">
+                        {% if lector.es_activo %}
+                            <span class="status-activo">Activo</span>
+                        {% else %}
+                            <span class="status-inactivo">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    
+                    <td>
+                        {% if lector.es_activo %}
+                            <button class="toggle-button activo js-toggle-lector" data-lector-id="{{ lector.id }}">
+                                Desactivar
+                            </button>
+                        {% else %}
+                            <button class="toggle-button inactivo js-toggle-lector" data-lector-id="{{ lector.id }}">
+                                Activar
+                            </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 2rem;">
+                        No hay lectores registrados.
+                    </td>
+                </tr>
+                {% endfor %}
+                
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // --- FUNCIÓN PARA EL TOKEN CSRF DE DJANGO ---
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+
+        // --- FUNCIÓN PARA LLAMAR A LA API DE TOGGLE ---
+        const toggleLectorEstado = (lectorId, boton) => {
+            const url = '/prestamo/api/toggle-lector/';
+            const data = { id: lectorId };
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(resultado => {
+                if (resultado.success) {
+                    // ¡ÉXITO! Actualizamos la fila dinámicamente
+                    const spanEstado = document.getElementById(`lector-estado-${lectorId}`);
+                    
+                    if (resultado.nuevo_estado === true) {
+                        // El lector AHORA está ACTIVO
+                        spanEstado.innerHTML = '<span class="status-activo">Activo</span>';
+                        boton.classList.remove('inactivo');
+                        boton.classList.add('activo');
+                        boton.innerText = 'Desactivar';
+                    } else {
+                        // El lector AHORA está INACTIVO
+                        spanEstado.innerHTML = '<span class="status-inactivo">Inactivo</span>';
+                        boton.classList.remove('activo');
+                        boton.classList.add('inactivo');
+                        boton.innerText = 'Activar';
+                    }
+                } else {
+                    alert(`Error: ${resultado.error}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error en fetch (toggle):', error);
+                alert('Error de red. Intente de nuevo.');
+            });
+        };
+
+        // --- ASIGNAR EVENTOS A LOS BOTONES ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Busca TODOS los botones con la clase 'js-toggle-lector'
+            const botonesToggle = document.querySelectorAll('.js-toggle-lector');
+            
+            // Recorre cada botón y le asigna el evento 'click'
+            botonesToggle.forEach(boton => {
+                boton.addEventListener('click', () => {
+                    const lectorId = boton.dataset.lectorId; // Obtiene el ID (del 'data-lector-id')
+                    toggleLectorEstado(lectorId, boton);
+                });
+            });
+        });
+
+    </script>
+</body>
+</html>

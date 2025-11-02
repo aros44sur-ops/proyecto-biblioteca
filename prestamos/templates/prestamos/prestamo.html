@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Préstamos - Biblioteca</title>
+    
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        /* --- TODOS LOS ESTILOS CSS (sin cambios) --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            width: 90%;
+            max-width: 500px;
+            padding: 2rem 2.5rem 2.5rem;
+            box-sizing: border-box;
+        }
+        .library-name {
+            text-align: center;
+            color: #4a4a4a;
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin: 0 0 0.5rem 0;
+        }
+        .action-title {
+            text-align: center;
+            color: #005a9c;
+            margin-top: 0;
+            margin-bottom: 2rem;
+            font-size: 1.8rem;
+        }
+        #scanner-container {
+            display: none;
+            width: 100%;
+            max-width: 400px;
+            margin: 1rem auto;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #reader {
+            width: 100%;
+        }
+        #btn-cerrar-scanner {
+            width: 100%;
+            padding: 0.8rem;
+            font-size: 1rem;
+            font-weight: 600;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        #btn-cerrar-scanner:hover {
+            background-color: #c82333;
+        }
+        .scan-section {
+            margin-bottom: 2rem;
+        }
+        .scan-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: 2px dashed #007bff;
+            background-color: #f0f8ff;
+            color: #007bff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .scan-button:hover {
+            background-color: #e6f2ff;
+        }
+        .scan-button svg {
+            margin-right: 12px;
+            width: 28px;
+            height: 28px;
+        }
+        .data-display {
+            background-color: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+            min-height: 80px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.04);
+        }
+        .data-display p {
+            margin: 0.5rem 0;
+            font-size: 1rem;
+        }
+        .data-display .label {
+            font-weight: 600;
+            color: #555;
+        }
+        .data-display .placeholder {
+            color: #999;
+            font-style: italic;
+        }
+        .data-display .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .submit-button {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.2rem;
+            font-weight: 700;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 1rem;
+        }
+        .submit-button:hover {
+            background-color: #218838;
+        }
+        .submit-button:disabled {
+            background-color: #c0c0c0;
+            cursor: not-allowed;
+        }
+        
+        /* --- NUEVO: ESTILO PARA MENSAJE DE ÉXITO --- */
+        .success-message {
+            padding: 1rem;
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 1rem;
+            display: none; /* Oculto por defecto */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        
+        <h1 class="library-name">Biblioteca "Pasitos para Conocer" Jardín N°1</h1>
+        
+        <h2 class="action-title">📚 Nuevo Préstamo</h2>
+
+        <div class="success-message" id="success-message">
+            ¡Préstamo registrado con éxito!
+        </div>
+
+        <div id="scanner-container">
+            <div id="reader"></div>
+            <button id="btn-cerrar-scanner">Cerrar Escáner</button>
+        </div>
+
+        <div class="scan-section">
+            <button class="scan-button" id="btn-scan-libro">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                </svg>
+                PASO 1: Escanear Código del Libro
+            </button>
+            <div class="data-display" id="display-libro">
+                <p class="placeholder">Esperando escaneo del libro...</p>
+            </div>
+        </div>
+
+        <div class="scan-section">
+            <button class="scan-button" id="btn-scan-usuario">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A1.875 1.875 0 0 1 18 22.5H6.001a1.875 1.875 0 0 1-1.501-2.382Z" />
+                </svg>
+                PASO 2: Escanear QR del Usuario
+            </button>
+            <div class="data-display" id="display-usuario">
+                <p class="placeholder">Esperando escaneo del usuario...</p>
+            </div>
+        </div>
+
+        <button class="submit-button" id="btn-confirmar" disabled>
+            Confirmar Préstamo
+        </button>
+    </div>
+
+    <script>
+        
+        // --- FUNCIÓN PARA EL TOKEN CSRF DE DJANGO ---
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+
+
+        // Espera a que toda la página (DOM) se cargue
+        document.addEventListener('DOMContentLoaded', (event) => {
+            
+            // --- Referencias a los Elementos HTML ---
+            const btnScanLibro = document.getElementById('btn-scan-libro');
+            const btnScanUsuario = document.getElementById('btn-scan-usuario');
+            const btnCerrarScanner = document.getElementById('btn-cerrar-scanner');
+            const btnConfirmar = document.getElementById('btn-confirmar');
+            
+            const displayLibro = document.getElementById('display-libro');
+            const displayUsuario = document.getElementById('display-usuario');
+            
+            const scannerContainer = document.getElementById('scanner-container');
+            const successMessage = document.getElementById('success-message');
+
+            // --- Variables para guardar los datos escaneados ---
+            let datosLibro = null;
+            let datosUsuario = null;
+            let tipoScanActual = null; // 'libro' o 'lector'
+
+            // --- Inicialización del Escáner ---
+            const html5QrcodeScanner = new Html5Qrcode("reader", /* verbose= */ false);
+
+            
+            // --- FUNCIÓN DE ÉXITO (onScanSuccess) ---
+            const onScanSuccess = (decodedText, decodedResult) => {
+                scannerContainer.style.display = 'none';
+                html5QrcodeScanner.stop().catch(err => console.warn("Error al detener cámara:", err));
+                buscarEnBaseDeDatos(decodedText, tipoScanActual);
+            };
+
+            const onScanFailure = (error) => { /* No hacemos nada */ };
+
+            // --- Función para INICIAR el escáner ---
+            const startScanner = () => {
+                scannerContainer.style.display = 'block';
+                html5QrcodeScanner.start(
+                    { facingMode: "environment" }, 
+                    { fps: 10, qrbox: { width: 250, height: 250 } },
+                    onScanSuccess,
+                    onScanFailure
+                ).catch(err => {
+                    alert("Error al iniciar la cámara. Asegúrate de dar permisos.");
+                    scannerContainer.style.display = 'none';
+                });
+            };
+
+            // --- Función para BUSCAR en la API ---
+            const buscarEnBaseDeDatos = (codigoEscaneado, tipoBusqueda) => {
+                const url = '/prestamo/api/buscar/';
+                const data = {
+                    codigo_escaneado: codigoEscaneado,
+                    tipo_busqueda: tipoBusqueda
+                };
+                let displayTarget = (tipoBusqueda === 'libro') ? displayLibro : displayUsuario;
+                displayTarget.innerHTML = '<p class="placeholder">Buscando...</p>';
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(resultado => {
+                    if (resultado.success) {
+                        if (resultado.tipo === 'libro') {
+                            datosLibro = resultado.info;
+                            displayLibro.innerHTML = `
+                                <p><span class="label">Libro:</span> ${datosLibro.titulo}</p>
+                                <p><span class="label">Código:</span> ${datosLibro.codigo}</p>
+                            `;
+                        } else if (resultado.tipo === 'lector') {
+                            datosUsuario = resultado.info;
+                            displayUsuario.innerHTML = `
+                                <p><span class="label">Lector:</span> ${datosUsuario.nombre}</p>
+                                <p><span class="label">Código:</span> ${datosUsuario.codigo}</p>
+                            `;
+                        }
+                    } else {
+                        displayTarget.innerHTML = `<p class="error">Error: ${resultado.error}</p>`;
+                    }
+                    actualizarBotonConfirmar();
+                })
+                .catch(error => {
+                    console.error('Error en fetch (buscar):', error);
+                    displayTarget.innerHTML = `<p class="error">Error de red. Intente de nuevo.</p>`;
+                });
+            };
+            
+            // --- Función para HABILITAR EL BOTÓN FINAL ---
+            const actualizarBotonConfirmar = () => {
+                if (datosLibro !== null && datosUsuario !== null) {
+                    btnConfirmar.disabled = false;
+                    btnConfirmar.innerText = 'Confirmar Préstamo';
+                }
+            };
+            
+            
+            // --- (NUEVA) FUNCIÓN PARA REGISTRAR EL PRÉSTAMO ---
+            const registrarPrestamo = () => {
+                if (!datosLibro || !datosUsuario) {
+                    alert('Error: Faltan datos de libro o usuario.');
+                    return;
+                }
+                
+                // Deshabilita el botón para evitar doble clic
+                btnConfirmar.disabled = true;
+                btnConfirmar.innerText = 'Registrando...';
+
+                const url = '/prestamo/api/confirmar/';
+                const data = {
+                    codigo_libro: datosLibro.codigo,
+                    codigo_lector: datosUsuario.codigo
+                };
+
+                fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(resultado => {
+                    if (resultado.success) {
+                        // ¡ÉXITO!
+                        successMessage.style.display = 'block';
+                        // Oculta los botones de escaneo
+                        document.getElementById('btn-scan-libro').style.display = 'none';
+                        document.getElementById('btn-scan-usuario').style.display = 'none';
+                        btnConfirmar.style.display = 'none'; // Oculta el botón de confirmar
+                        
+                        // Recarga la página después de 3 segundos para el próximo préstamo
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 3000);
+
+                    } else {
+                        // Error (ej: libro ya prestado, etc.)
+                        alert(`Error al confirmar: ${resultado.error}`);
+                        btnConfirmar.disabled = false; // Vuelve a habilitar el botón
+                        btnConfirmar.innerText = 'Confirmar Préstamo';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error en fetch (confirmar):', error);
+                    alert('Error de red al confirmar. Intente de nuevo.');
+                    btnConfirmar.disabled = false;
+                    btnConfirmar.innerText = 'Confirmar Préstamo';
+                });
+            };
+
+
+            // --- Lógica de los Botones ---
+            
+            btnScanLibro.addEventListener('click', () => {
+                tipoScanActual = 'libro';
+                startScanner();
+            });
+
+            btnScanUsuario.addEventListener('click', () => {
+                tipoScanActual = 'lector';
+                startScanner();
+            });
+
+            btnCerrarScanner.addEventListener('click', () => {
+                scannerContainer.style.display = 'none';
+                html5QrcodeScanner.stop().catch(err => console.warn("Error al detener cámara:", err));
+            });
+            
+            // Lógica para el botón 'btnConfirmar' (ACTUALIZADA)
+            btnConfirmar.addEventListener('click', registrarPrestamo);
+
+        });
+    </script>
+
+</body>
+</html>
